@@ -7,15 +7,15 @@ import Page from '../../components/ui/Page'
 import {Stat, Card} from '../../components/ui/Card'
 import Chart from '../../components/ui/Chart'
 
-// Units recovered (sold + donated) needed for each badge tier
+
 const FOOD_HERO_UNITS = 50
 const SUSTAINABILITY_CHAMPION_UNITS = 150
 
 const BADGE_COLORS = {earned: '#1b7a43', locked: '#a9c4b2'}
 
-// ---------- Data ----------
 
-/** Derives every number the dashboard shows from the raw store data. */
+
+
 function computeDashboardData(db, bizId) {
   const listings = db.listings.filter(l => l.bizId === bizId && l.status !== 'deleted')
   const listingIds = mineIds(db, bizId)
@@ -59,7 +59,7 @@ function ratingLabel({n}) {
   return `Rating (${n} review${n > 1 ? 's' : ''})`
 }
 
-// ---------- UI ----------
+
 
 function Badge({label, earned}) {
   const Icon = earned ? BadgeCheck : Circle
