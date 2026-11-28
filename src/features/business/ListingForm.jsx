@@ -424,7 +424,7 @@ export default function ListingForm({
 
         <Pill
           c={
-            assessment.st === 'Approved' ||compost? '': assessment.st === 'Blocked'? 'r': 'a'
+            assessment.st === 'Approved' ||compost? '': assessment.st === 'Blocked'? 'r' : 'a'
           }
         >
           {assessment.st}
