@@ -11,8 +11,6 @@ import ReviewBox from '../../components/reviews/ReviewBox'
 import DonationTracker from '../../components/orders/DonationTracker'
 import ProfileLink from '../profile/ProfileLink'
 import {donLabel, donStage} from '../../lib/domain'
-import CompostCollections from './CompostCollections'
-import ListingImage from '../../components/listings/ListingImage'
 
 /* Two-step handover: 1) verify the business's 4-digit code, 2) confirm the quantity collected */
 function Handover({x}) {
@@ -27,26 +25,11 @@ function Handover({x}) {
       <Button icon={PackageCheck} onClick={() => {const e = collect(x.id, +n); e ? toast.error(e) : toast.success('Collection recorded')}}>Confirm collection</Button></div></div>
 }
 export default function Collections() {
-  const me = useMe()
-  if (me.profile.type === 'Compost Facility') return <CompostCollections/>
-  return <DonationCollections/>
-}
-
-function DonationCollections() {
-  const me = useMe(), {db, schedule} = useStore(), [slots, setSlots] = useState({}), [collectionModes, setCollectionModes] = useState({}), [busy, setBusy] = useState({}), mine = db.donations.filter(x => x.orgId === me.id)
+  const me = useMe(), {db, schedule} = useStore(), [slot, setSlot] = useState('4 PM – 5 PM'), [collectionMode, setCollectionMode] = useState('pickup'), mine = db.donations.filter(x => x.orgId === me.id)
   const act = mine.filter(x => ['accepted', 'scheduled'].includes(x.status)), hist = mine.filter(x => ['collected', 'discrepancy'].includes(x.status)).reverse()
-  const scheduleDonation = async id => {
-    setBusy(state => ({...state, [id]: true}))
-    try {
-      const error = await schedule(id, slots[id] || '4 PM – 5 PM', collectionModes[id] || 'pickup')
-      error ? toast.error(error) : toast.success('Collection scheduled')
-    } finally {
-      setBusy(state => ({...state, [id]: false}))
-    }
-  }
-  return <Page title="Collections">{!act.length && <Empty text="Nothing to collect. Accept a donation first."/>}<AnimatePresence>{act.map(x => <Card key={x.id}><div className="row"><ListingImage listing={db.listings.find(item => item.id === x.lid)} className="listing-mini-image"/><b>{x.name}</b><span>{x.q} {x.unit} · <ProfileLink id={x.bizId}>{x.biz}</ProfileLink></span><Pill>{donLabel(donStage(x))}</Pill></div>
+  return <Page title="Collections">{!act.length && <Empty text="Nothing to collect. Accept a donation first."/>}<AnimatePresence>{act.map(x => <Card key={x.id}><div className="row"><b>{x.name}</b><span>{x.q} {x.unit} · <ProfileLink id={x.bizId}>{x.biz}</ProfileLink></span><Pill>{donLabel(donStage(x))}</Pill></div>
     <DonationTracker x={x}/>
-    {x.status === 'accepted' && <div className="row"><select style={{width: 'auto'}} aria-label={`Collection method for ${x.name}`} value={collectionModes[x.id] || 'pickup'} disabled={!!busy[x.id]} onChange={e => setCollectionModes(state => ({...state, [x.id]: e.target.value}))}><option value="pickup">Organization pickup from business</option><option value="delivery">Business delivery to organization</option></select><select style={{width: 'auto'}} aria-label={`Collection slot for ${x.name}`} value={slots[x.id] || '4 PM – 5 PM'} disabled={!!busy[x.id]} onChange={e => setSlots(state => ({...state, [x.id]: e.target.value}))}>{['4 PM – 5 PM', '5 PM – 6 PM', 'Tomorrow 9 AM'].map(s => <option key={s}>{s}</option>)}</select><Button icon={CalendarCheck} disabled={!!busy[x.id]} onClick={() => scheduleDonation(x.id)}>{busy[x.id] ? 'Saving…' : 'Confirm schedule'}</Button></div>}
+    {x.status === 'accepted' && <div className="row"><select style={{width: 'auto'}} aria-label="Collection method" value={collectionMode} onChange={e => setCollectionMode(e.target.value)}><option value="pickup">Organization pickup from business</option><option value="delivery">Business delivery to organization</option></select><select style={{width: 'auto'}} aria-label="Collection slot" value={slot} onChange={e => setSlot(e.target.value)}>{['4 PM – 5 PM', '5 PM – 6 PM', 'Tomorrow 9 AM'].map(s => <option key={s}>{s}</option>)}</select><Button icon={CalendarCheck} onClick={() => schedule(x.id, slot, collectionMode)}>Confirm schedule</Button></div>}
     {x.status === 'scheduled' && <><p className="mut">Slot {x.slot} · {x.collectionMode === 'delivery' ? 'Business delivery' : 'Organization pickup'}{x.collectionAddress ? ` · ${x.collectionAddress}` : ''}</p><Handover x={x}/></>}</Card>)}</AnimatePresence>
     <h3>History</h3>{!hist.length && <span className="mut">No history yet</span>}
     {hist.map(x => <Card key={x.id}><div className="row"><b>{x.name}</b><span><ProfileLink id={x.bizId}>{x.biz}</ProfileLink> · {x.act ?? x.q} {x.unit}</span><Pill c={x.status === 'collected' ? '' : 'r'}>{x.status}</Pill>{x.verified && <Pill><BadgeCheck size={11}/> code verified</Pill>}</div>
