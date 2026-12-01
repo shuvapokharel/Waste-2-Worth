@@ -1,240 +1,139 @@
 
-import { useState } from 'react';
-import toast from 'react-hot-toast';
+import { useState } from 'react'
+import toast from 'react-hot-toast'
+import { ShieldCheck, ShieldAlert, Recycle } from 'lucide-react'
 
-import {
-  ShieldCheck,
-  ShieldAlert,
-  Recycle,
-} from 'lucide-react';
+import { useStore } from '../../store/useStore'
+import { CATS, assess, dstr, listingErrors } from '../../lib/domain'
 
-import { useStore } from '../../store/useStore';
-
-import {
-  CATS, assess,dstr,listingErrors,
-} from '../../lib/domain';
-
-import Modal from '../../components/ui/Modal';
-import Button from '../../components/ui/Button';
-import NumInput from '../../components/ui/NumInput';
-
-import { Field } from '../../components/ui/Field';
-import { Pill } from '../../components/ui/Card';
+import Modal from '../../components/ui/Modal'
+import Button from '../../components/ui/Button'
+import NumInput from '../../components/ui/NumInput'
+import { Field } from '../../components/ui/Field'
+import { Pill } from '../../components/ui/Card'
 
 const blank = {
   name: '',
   cat: 'Bakery',
   type: 'sale',
-
   qty: '10',
   unit: 'pcs',
-
   orig: '100',
   price: '60',
-
   mfg: '',
   exp: dstr(1),
-
   store: 'Room temp',
   pick: '4 PM – 7 PM',
-
   allergens: '',
-
   donate: true,
   thr: '3',
-
   handled: false,
-  clean: false,
-};
+  clean: false
+}
 
-
-const toForm = (listing) => ({
+const toForm = l => ({
   ...blank,
-  ...listing,
-
-  qty: String(listing.qty),
-  orig: String(listing.orig || ''),
-  price: String(listing.price || ''),
-  thr: String(listing.thr ?? 0),
-
-  mfg: listing.mfg || '',
-
+  ...l,
+  qty: String(l.qty),
+  orig: String(l.orig || ''),
+  price: String(l.price || ''),
+  thr: String(l.thr ?? 0),
+  mfg: l.mfg || '',
   handled: true,
-  clean: true,
-});
+  clean: true
+})
 
+/* Create (listing = null) or edit an existing listing. */
+export default function ListingForm({ open, onClose, listing }) {
+  const { addListing, editListing, db } = useStore()
+  const edit = !!listing
 
-export default function ListingForm({
-  open,
-  onClose,
-  listing,
-}) {
-  
-  const {
-    addListing,
-    editListing,
-    db,
-  } = useStore();
+  const [f, setF] = useState(edit ? toForm(listing) : blank)
 
-  const edit = !!listing;
+  const set = (k, v) => setF({ ...f, [k]: v })
 
-  // Form state
-  const [f, setF] = useState(
-    edit ? toForm(listing) : blank
-  );
-
-  const set = (key, value) => {
-    setF({
-      ...f,
-      [key]: value,
-    });
-  };
-
-  const assessment = assess(f);
-
-  const compost = assessment.route === 'compost';
-
-  const donation =
-    f.type === 'donation' || compost;
+  const a = assess(f)
+  const compost = a.route === 'compost'
+  const dn = f.type === 'donation' || compost
 
   const used = edit
     ? db.orders
-        .filter(
-          (order) =>
-            order.lid === listing.id &&
-            order.status !== 'cancelled'
-        )
-        .reduce(
-          (sum, order) => sum + order.q,
-          0
-        ) +
+        .filter(o => o.lid === listing.id && o.status !== 'cancelled')
+        .reduce((s, o) => s + o.q, 0) +
       db.donations
-        .filter(
-          (donation) =>
-            donation.lid === listing.id &&
-            donation.status !== 'rejected'
-        )
-        .reduce(
-          (sum, donation) => sum + donation.q,
-          0
-        )
-    : 0;
-//check exixting ordes
+        .filter(x => x.lid === listing.id && x.status !== 'rejected')
+        .reduce((s, x) => s + x.q, 0)
+    : 0
 
   const hasOrders =
     edit &&
     db.orders.some(
-      (order) =>
-        order.lid === listing.id &&
-        order.status !== 'cancelled'
-    );
+      o => o.lid === listing.id && o.status !== 'cancelled'
+    )
 
-  
- //Validation
-  const errors = [
-    ...assessment.why,
-
+  const errs = [
+    ...a.why,
     ...listingErrors(f, {
       min: used,
       hasOrders,
-      wasType: listing?.type,
-    }),
-  ];
+      wasType: listing?.type
+    })
+  ]
 
-  const approved =
-    ['Approved', 'Compost route'].includes(
-      assessment.st
-    ) && errors.length === 0;
+  const ok =
+    ['Approved', 'Compost route'].includes(a.st) &&
+    !errs.length
 
-  //Input fields
-  const I = (
-    key,
-    label,
-    type = 'text',
-    props = {}
-  ) => (
-    <Field label={label}>
+  const I = (k, l, t = 'text', p = {}) => (
+    <Field label={l}>
       <input
-        type={type}
-        value={f[key]}
-        onChange={(e) =>
-          set(key, e.target.value)
-        }
-        {...props}
+        type={t}
+        value={f[k]}
+        onChange={e => set(k, e.target.value)}
+        {...p}
       />
     </Field>
-  );
+  )
 
- 
-  const S = (
-    key,
-    label,
-    options,
-    props = {}
-  ) => (
-    <Field label={label}>
+  const S = (k, l, o, p = {}) => (
+    <Field label={l}>
       <select
-        value={f[key]}
-        onChange={(e) =>
-          set(key, e.target.value)
-        }
-        {...props}
+        value={f[k]}
+        onChange={e => set(k, e.target.value)}
+        {...p}
       >
-        {options.map((option) => (
-          <option key={option}>
-            {option}
-          </option>
+        {o.map(x => (
+          <option key={x}>{x}</option>
         ))}
       </select>
     </Field>
-  );
+  )
 
-
-  const N = (
-    key,
-    label,
-    int = true
-  ) => (
-    <Field label={label}>
+  const N = (k, l, int = true) => (
+    <Field label={l}>
       <NumInput
         int={int}
-        value={f[key]}
-        onChange={(value) =>
-          set(key, value)
-        }
+        value={f[k]}
+        onChange={v => set(k, v)}
       />
     </Field>
-  );
-
+  )
 
   const save = () => {
     const payload = {
       ...f,
-
       qty: +f.qty,
-
-      orig: donation
-        ? 0
-        : +f.orig,
-
-      price: donation
-        ? 0
-        : +f.price,
-
-      thr: donation
-        ? +f.qty
-        : +f.thr,
-
-      donate: donation || f.donate,
-    };
-
-    const error = edit
-      ? editListing(listing.id, payload)
-      : addListing(payload);
-
-    if (error) {
-      return toast.error(error);
+      orig: dn ? 0 : +f.orig,
+      price: dn ? 0 : +f.price,
+      thr: dn ? +f.qty : +f.thr,
+      donate: dn || f.donate
     }
+
+    const e = edit
+      ? editListing(listing.id, payload)
+      : addListing(payload)
+
+    if (e) return toast.error(e)
 
     toast.success(
       edit
@@ -242,30 +141,20 @@ export default function ListingForm({
         : compost
           ? 'Published for compost facilities'
           : 'Listing published'
-    );
+    )
 
-    onClose();
-  };
-
+    onClose()
+  }
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-    >
+    <Modal open={open} onClose={onClose}>
       <h3>
-        {edit
-          ? 'Edit listing'
-          : 'Create surplus listing'}
+        {edit ? 'Edit listing' : 'Create surplus listing'}
       </h3>
 
-
-      {I(
-        'name',
-        'Product name *',
-        'text',
-        { maxLength: 60 }
-      )}
+      {I('name', 'Product name *', 'text', {
+        maxLength: 60
+      })}
 
       {S('cat', 'Category', CATS)}
 
@@ -277,13 +166,8 @@ export default function ListingForm({
           />
         </Field>
       ) : (
-        S(
-          'type',
-          'Listing type',
-          ['sale', 'donation']
-        )
+        S('type', 'Listing type', ['sale', 'donation'])
       )}
-
 
       {N('qty', 'Quantity *')}
 
@@ -294,87 +178,48 @@ export default function ListingForm({
         </small>
       )}
 
-      {S(
-        'unit',
-        'Unit',
-        [
-          'pcs',
-          'packets',
-          'bundles',
-          'boxes',
-          'kg',
-        ]
-      )}
+      {S('unit', 'Unit', [
+        'pcs',
+        'packets',
+        'bundles',
+        'boxes',
+        'kg'
+      ])}
 
-      {!donation && (
-        <>
-          {N(
-            'orig',
-            'Original price (NPR)',
-            false
-          )}
+      {!dn && N('orig', 'Original price (NPR)', false)}
 
-          {N(
-            'price',
-            'Surplus price (NPR)',
-            false
-          )}
-        </>
-      )}
+      {!dn && N('price', 'Surplus price (NPR)', false)}
 
       {f.cat !== 'Organic Scraps' &&
-        I(
-          'mfg',
-          'Manufacturing date *',
-          'date',
-          { max: dstr(0) }
-        )}
+        I('mfg', 'Manufacturing date *', 'date', {
+          max: dstr(0)
+        })}
 
-      {I(
-        'exp',
-        'Best before / use by',
-        'date'
-      )}
+      {I('exp', 'Best before / use by', 'date')}
 
-      {S(
-        'store',
-        'Storage',
-        [
-          'Room temp',
-          'Refrigerated',
-          'Frozen',
-          'Hot-held',
-        ]
-      )}
+      {S('store', 'Storage', [
+        'Room temp',
+        'Refrigerated',
+        'Frozen',
+        'Hot-held'
+      ])}
 
       {I('allergens', 'Allergens')}
 
-
-      {!donation && (
-        <>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={f.donate}
-              onChange={(e) =>
-                set(
-                  'donate',
-                  e.target.checked
-                )
-              }
-            />
-
-            Hold back a donation threshold
-          </label>
-
-          {f.donate &&
-            N(
-              'thr',
-              'Threshold (units reserved for organizations)'
-            )}
-        </>
+      {!dn && (
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={f.donate}
+            onChange={e => set('donate', e.target.checked)}
+          />
+          Hold back a donation threshold
+        </label>
       )}
 
+      {!dn && f.donate && (
+        N('thr', 'Threshold (units reserved for organizations)')
+      )}
 
       {!compost && (
         <>
@@ -382,14 +227,8 @@ export default function ListingForm({
             <input
               type="checkbox"
               checked={f.handled}
-              onChange={(e) =>
-                set(
-                  'handled',
-                  e.target.checked
-                )
-              }
+              onChange={e => set('handled', e.target.checked)}
             />
-
             Stored and handled appropriately
           </label>
 
@@ -397,24 +236,17 @@ export default function ListingForm({
             <input
               type="checkbox"
               checked={f.clean}
-              onChange={(e) =>
-                set(
-                  'clean',
-                  e.target.checked
-                )
-              }
+              onChange={e => set('clean', e.target.checked)}
             />
-
             No known contamination or pest exposure
           </label>
         </>
       )}
-      
-     {/* //Assessment */}
 
       <h3 className="row" style={{ marginTop: 12 }}>
-
-        {assessment.st === 'Approved' ? (<ShieldCheck size={18} />) : compost ? (
+        {a.st === 'Approved' ? (
+          <ShieldCheck size={18} />
+        ) : compost ? (
           <Recycle size={18} />
         ) : (
           <ShieldAlert size={18} />
@@ -424,56 +256,49 @@ export default function ListingForm({
 
         <Pill
           c={
-            assessment.st === 'Approved' ||compost? '': assessment.st === 'Blocked'? 'r' : 'a'
+            a.st === 'Approved' || compost
+              ? ''
+              : a.st === 'Blocked'
+                ? 'r'
+                : 'a'
           }
         >
-          {assessment.st}
+          {a.st}
         </Pill>
       </h3>
 
-      {assessment.note && (
+      {a.note && (
         <div className="warn">
-          {assessment.note}
+          {a.note}
         </div>
       )}
 
-      {/* Assessment destinations */}
-
-      {assessment.dest.map(
-        ([key, value]) => (
-          <p key={key}>
-            <b>{key}</b>: {value}
-          </p>
-        )
-      )}
-
-      {/* Validation errors */}
-      {errors.map((error) => (
-        <p
-          key={error}
-          style={{ color: 'var(--rd)' }}
-        >
-          • {error}
+      {a.dest.map(([k, v]) => (
+        <p key={k}>
+          <b>{k}</b>: {v}
         </p>
       ))}
 
-      {/* Food safety disclaimer */}
+      {errs.map(w => (
+        <p
+          key={w}
+          style={{ color: 'var(--rd)' }}
+        >
+          • {w}
+        </p>
+      ))}
+
       <div className="warn">
-        Rules-based check, not a food-safety
-        certificate. Destinations and reviewers
-        make the final call.
+        Rules-based check, not a food-safety certificate.
+        Destinations and reviewers make the final call.
       </div>
 
-      {/* submit */}
-
       <Button
-        disabled={!approved}
+        disabled={!ok}
         onClick={save}
       >
-        {edit
-          ? 'Save changes'
-          : 'Publish listing'}
+        {edit ? 'Save changes' : 'Publish listing'}
       </Button>
     </Modal>
-  );
+  )
 }
